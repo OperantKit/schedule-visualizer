@@ -32,5 +32,5 @@ CLI: `schedule-visualizer visualize "Conc(VI 30s, VI 60s)" --duration 120 --outp
 
 - [contingency-dsl](https://github.com/OperantKit/contingency-dsl): the schedule language specification
 - [schedule-writer](https://github.com/OperantKit/schedule-writer): builds schedule strings without writing DSL syntax
-- [contingency-py](https://github.com/OperantKit/contingency-py): runs the schedule against responses (`pip install contingency-py`)
-- [experiment-io](https://github.com/OperantKit/experiment-io): virtual subjects for simulated sessions (`pip install experiment-io`)
+- [contingency-py](https://github.com/OperantKit/contingency-py): runs the schedule against responses
+- [experiment-io](https://github.com/OperantKit/experiment-io): virtual subjects for simulated sessions
