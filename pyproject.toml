@@ -8,7 +8,7 @@ version = "0.0.0"
 description = "Dry-run timeline visualizer for reinforcement-schedule DSL programs: shows SD presentations and reinforcement availability over time without executing a session."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 authors = [
   { name = "OperantKit contributors" },
 ]

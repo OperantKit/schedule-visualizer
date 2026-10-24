@@ -85,4 +85,4 @@ Fleshler, M., & Hoffman, H. S. (1962). A progression for generating variable-int
 
 ## ライセンス
 
-MIT（`pyproject.toml` に記載）。
+MIT です。[LICENSE](LICENSE) を参照してください。
