@@ -283,14 +283,65 @@ def test_unknown_combinator_raises() -> None:
 
 
 @pytest.mark.unit
-def test_case_insensitive_family() -> None:
-    tl = step_schedule("fi 10s", duration_s=30.0)
-    times = [e.timestamp for e in tl.events()]
-    assert times == pytest.approx([10.0, 20.0, 30.0])
+def test_lowercase_family_raises() -> None:
+    # contingency-dsl family names are upper-case; "fi" is not in its grammar.
+    with pytest.raises(ScheduleParseError):
+        step_schedule("fi 10s", duration_s=30.0)
 
 
 @pytest.mark.unit
-def test_concurrent_alias() -> None:
-    tl = step_schedule("Concurrent(FI 30s, FI 60s)", duration_s=120.0)
-    rf = [e for e in tl.events() if e.event_type == EVENT_RF_AVAILABLE]
-    assert len(rf) == 6
+def test_long_combinator_name_raises() -> None:
+    # contingency-dsl spells the combinator "Conc"; "Concurrent" is not in its grammar.
+    with pytest.raises(ScheduleParseError):
+        step_schedule("Concurrent(FI 30s, FI 60s)", duration_s=120.0)
+
+
+# ---------------------------------------------------------------------------
+# Notation read through contingency-dsl
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+def test_conc_with_changeover_delay_has_two_lanes() -> None:
+    tl = step_schedule("Conc(FI 30s, VI 60s, COD=2s)", duration_s=120.0, seed=7)
+    lanes = {ev.component for ev in tl.events()}
+    assert lanes == {"comp1: FI 30s", "comp2: VI 60s"}
+    fi = [e.timestamp for e in tl.events() if e.component == "comp1: FI 30s"]
+    assert fi == pytest.approx([30.0, 60.0, 90.0, 120.0])
+
+
+@pytest.mark.unit
+def test_hyphenated_unit_matches_plain_unit() -> None:
+    hyphen = step_schedule("VI 30-s", duration_s=300.0, seed=7)
+    plain = step_schedule("VI 30s", duration_s=300.0, seed=7)
+    assert [e.timestamp for e in hyphen.events()] == [e.timestamp for e in plain.events()]
+    assert len(plain.events()) > 0
+
+
+@pytest.mark.unit
+def test_value_without_space_is_read() -> None:
+    tl = step_schedule("FI30s", duration_s=90.0)
+    assert [e.timestamp for e in tl.events()] == pytest.approx([30.0, 60.0, 90.0])
+
+
+@pytest.mark.integration
+def test_tandem_has_one_lane_per_component() -> None:
+    tl = step_schedule("Tand(FR 5, FI 30s)", duration_s=90.0)
+    lanes = {ev.component for ev in tl.events()}
+    assert lanes == {"comp1: FR 5", "comp2: FI 30s"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "schedule",
+    ["FI 30s LH 10s", "DRL 5s", "PR(linear, start=1, increment=5)"],
+)
+def test_readable_but_not_drawable_raises(schedule: str) -> None:
+    with pytest.raises(ScheduleParseError, match="cannot draw"):
+        step_schedule(schedule, duration_s=60.0)
+
+
+@pytest.mark.unit
+def test_annotation_is_rejected() -> None:
+    with pytest.raises(ScheduleParseError):
+        step_schedule('FR 5 @reinforcer("food")', duration_s=10.0)

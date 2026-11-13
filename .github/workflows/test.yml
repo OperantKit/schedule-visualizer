@@ -12,8 +12,7 @@ permissions:
 env:
   # OperantKit packages this repo depends on, in dependency order (leaves
   # first), installed from GitHub until they are published on PyPI.
-  # Empty: this repo has no OperantKit dependencies.
-  OPERANTKIT_SIBLINGS: ""
+  OPERANTKIT_SIBLINGS: "contingency-dsl-py"
   # Branch, tag or SHA to take the siblings from.
   OPERANTKIT_SIBLING_REF: main
   # hatch-vcs derives 0.1.1.devN from the v0.1.0 tag, which does not satisfy

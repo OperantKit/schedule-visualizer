@@ -10,11 +10,16 @@ schedule-visualizer は、`Conc(FI 30s, VI 60s)` のようなスケジュール�
 
 ## インストール
 
-Python 3.11 以上。schedule-visualizer はまだ PyPI に公開されていないので、GitHub から入れます。依存するのは matplotlib だけで、pip が PyPI から入れます。
+Python 3.11 以上。schedule-visualizer はまだ PyPI に公開されていません。スケジュールの文字列は [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) で読み、これもまだ PyPI にありません。両方を GitHub から依存の解決なしでまとめて入れ、matplotlib は PyPI から入れます。
 
 ```bash
-pip install git+https://github.com/OperantKit/schedule-visualizer
+pip install matplotlib
+# PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
+G=git+https://github.com/OperantKit
+pip install --no-deps $G/contingency-dsl-py $G/schedule-visualizer
 ```
+
+`--no-deps` が要るのは、GitHub から作ったパッケージには開発版の版番号が付き、互いの版の範囲を満たさないため、そのままの `pip install` が `ResolutionImpossible` で止まるからです。同じ理由で `pip check` は contingency-dsl-py の版の食い違いを報告しますが、下の例には影響しません。
 
 ## 例
 
@@ -54,16 +59,16 @@ schedule-visualizer visualize "Conc(FI 30s, VI 60s)" --duration 120 --seed 7 --o
 | `RI t`、`RT t` | 1 秒ごとの刻みに、確率 1/t で印 |
 | `FR n`、`VR n`、`RR n`、`CRF` | 注記（`rf_after_response_n=n`）。強化子が反応に依存するため |
 | `EXT` | 「強化なし」の注記 |
-| `Conc(...)`、`Mult(...)`、`Chain(...)` | 成分ごとに 1 本のレーン |
+| `Conc(...)`、`Mult(...)`、`Chain(...)`、`Tand(...)`、`Alt(...)`、`Mix(...)`、`Conj(...)` | 成分ごとに 1 本のレーン |
 
-時間の単位は `s`、`ms`、`min` です（`FI 30s`、`VI 2min`）。それ以外は `ScheduleParseError` になります。
+文字列は contingency-dsl-py で読むので、contingency-dsl の書き方で書きます。時間の単位は `s`、`ms`、`min` で、空白やハイフンは有っても無くても構いません（`FI 30s`、`FI30s`、`VI 30-s`、`VI 2min`）。切替遅延・切替比率（`COD=2s`、`FRCO=2`）は受け付け、レーンは変わりません。スケジュールと組み合わせの名前は大文字と小文字を区別します（`FI`、`Conc`）。それ以外は `ScheduleParseError` になります。
 
 ## 制限
 
 - **シミュレーションではありません。** 被験体も反応もありません。FI の印は、強化子が利用可能になった瞬間に受け取られたとみなした時刻です。実際のセッションでは強化子の提示の後に次の間隔が始まるので、実際の時刻はこれより遅れます。反応と提示された強化子を見るには、contingency-py と [experiment-io](https://github.com/OperantKit/experiment-io) の仮想被験体、または [operantkit-cli](https://github.com/OperantKit/operantkit-cli) でスケジュールを走らせてください。
 - **VI と VT の時刻はセッションの時刻ではありません。** contingency-py が使う Fleshler–Hoffman (1962) の数列ではなく、指数分布から引いています。
-- **`Mult` と `Chain` のレーンは順序を表しません。** どの成分も全区間にわたって並べており、成分が提示される順にはなっていません。
-- **読めるのは contingency-dsl の書き方の一部だけです。** `Tand`、`Alt`、切替遅延（`COD=2s`）、ハイフン付きの単位（`30-s`）、注釈、複数の段階からなる実験計画は拒否されます。`RR n` は平均比率 n として読みます。比率の値が整数でないもの（schedule-writer が書く確率の形 `RR 0.2` など）はエラーとして拒否されます。
+- **`Mult`、`Chain`、`Tand`、`Alt`、`Mix`、`Conj` のレーンは、順序も組み合わせの条件も表しません。** どの成分も全区間にわたって並べており、成分が提示される順や組み合わさり方にはなっていません。
+- **描けるのは contingency-dsl の書き方の一部だけです。** 制限時間（`LH`）、DRL・DRH・DRO、累進比率（`PR`）、二次スケジュール、試行型・嫌悪制御のスケジュール、複数の段階からなる実験計画は、contingency-dsl-py では読めますが、描けないと書かれた `ScheduleParseError` になります。注釈（`@reinforcer(...)`）は拒否されます。`RR n` は平均比率 n として読みます。比率の値が整数でないもの（schedule-writer が書く確率の形 `RR 0.2` など）はエラーとして拒否されます。
 
 ## AI のコーディングエージェント向け
 
@@ -72,8 +77,10 @@ AI のコーディングエージェント向けの案内は [AGENTS.md](AGENTS.
 ## 開発
 
 ```bash
+git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
 python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/python -m pip install matplotlib pytest pytest-cov hypothesis mypy ruff
+.venv/bin/python -m pip install --no-deps git+https://github.com/OperantKit/contingency-dsl-py -e .
 .venv/bin/pytest
 ```
 

@@ -13,7 +13,7 @@ To see responding and delivered reinforcers, run the schedule with contingency-p
 
 - One call from a schedule string (`step_schedule`) to a timeline, and one call to a figure (`render_timeline`) with a lane per component.
 - Response-dependent schedules are not given invented times: ratio schedules appear as `rf_after_response_n=N` annotations, and `EXT` as "no reinforcement".
-- Variable and random schedules take a `seed`, so previews are reproducible; the only runtime dependency is matplotlib.
+- Variable and random schedules take a `seed`, so previews are reproducible. Schedule strings are read by contingency-dsl-py, so the accepted notation is contingency-dsl's own.
 
 ## Do not
 
@@ -30,13 +30,13 @@ Use behavior-analytic terms: *reinforcer* (not "reward"), *discriminative stimul
 
 (Moved from README.md unchanged.)
 
-- **One call from a schedule string to a figure.** `step_schedule` reads the same surface syntax as contingency-dsl (atomic FR, VR, RR, FI, VI, RI, FT, VT, RT, CRF, EXT; compound `Conc`, `Mult`, `Chain`) and `render_timeline` draws one lane per component.
+- **One call from a schedule string to a figure.** `step_schedule` reads the string with contingency-dsl-py and draws atomic FR, VR, RR, FI, VI, RI, FT, VT, RT, CRF, EXT and compound `Conc`, `Mult`, `Chain`, `Tand`, `Alt`, `Mix`, `Conj`; other contingency-dsl constructs (LH, DRL, PR, multi-phase designs, annotations) raise `ScheduleParseError` and `render_timeline` draws one lane per component.
 - **Response-dependent schedules are not faked.** Ratio schedules are shown as annotations (`rf_after_response_n=N`), not as times, because their reinforcers depend on responses that a dry run does not have; `EXT` is marked as "no reinforcement".
 - **Reproducible.** Variable and random schedules take a `seed`; the CLI has `--seed`.
-- **Light.** The only runtime dependency is matplotlib; the parser for this subset is built in.
+- **Light.** The runtime dependencies are matplotlib and contingency-dsl-py, which is pure Python with no dependencies of its own.
 
 ## Working on this repository
 
-- Python 3.11+. Create the environment with `python -m venv .venv` and `.venv/bin/python -m pip install -e ".[dev]"`; run `.venv/bin/pytest`.
+- Python 3.11+. Create the environment as in the Development section of README.md (contingency-dsl-py is installed from GitHub with `--no-deps`); run `.venv/bin/pytest`.
 - `README.md` (English) is canonical; keep `README.ja.md` in sync in the same commit.
 - Every `python` code block in the READMEs is executed in order by `tests/test_readme_examples.py`.

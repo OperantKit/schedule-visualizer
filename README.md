@@ -10,11 +10,16 @@ schedule-visualizer draws, from a schedule expression such as `Conc(FI 30s, VI 6
 
 ## Installation
 
-Python 3.11 or newer. schedule-visualizer is not on PyPI yet; install it from GitHub. The only dependency is matplotlib, which pip installs from PyPI.
+Python 3.11 or newer. schedule-visualizer is not on PyPI yet. It reads schedule strings with [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py), which is not on PyPI either; install both from GitHub together, without dependency resolution, and matplotlib from PyPI:
 
 ```bash
-pip install git+https://github.com/OperantKit/schedule-visualizer
+pip install matplotlib
+# Until the PyPI release, install from GitHub together with its OperantKit dependency.
+G=git+https://github.com/OperantKit
+pip install --no-deps $G/contingency-dsl-py $G/schedule-visualizer
 ```
+
+`--no-deps` is needed because the GitHub builds carry development version numbers that do not satisfy each other's version ranges, so plain `pip install` stops with `ResolutionImpossible`. For the same reason `pip check` reports a version mismatch for contingency-dsl-py; it does not affect the examples below.
 
 ## Example
 
@@ -54,16 +59,16 @@ schedule-visualizer visualize "Conc(FI 30s, VI 60s)" --duration 120 --seed 7 --o
 | `RI t`, `RT t` | A marker at each 1-s tick with probability 1/t |
 | `FR n`, `VR n`, `RR n`, `CRF` | A label (`rf_after_response_n=n`), because the reinforcer depends on responses |
 | `EXT` | A label "no reinforcement" |
-| `Conc(...)`, `Mult(...)`, `Chain(...)` | One lane per component |
+| `Conc(...)`, `Mult(...)`, `Chain(...)`, `Tand(...)`, `Alt(...)`, `Mix(...)`, `Conj(...)` | One lane per component |
 
-Times take the units `s`, `ms`, or `min` (`FI 30s`, `VI 2min`). Anything else raises `ScheduleParseError`.
+The string is read with contingency-dsl-py, so it is written in contingency-dsl notation: times take the units `s`, `ms`, or `min`, with or without a space or hyphen (`FI 30s`, `FI30s`, `VI 30-s`, `VI 2min`), and a changeover delay or ratio (`COD=2s`, `FRCO=2`) is accepted and does not change the lanes. Family and combinator names are case-sensitive (`FI`, `Conc`). Anything else raises `ScheduleParseError`.
 
 ## Limitations
 
 - **It is not a simulation.** There is no subject and no responding. Each FI marker assumes the reinforcer is collected the moment it becomes available; in a session the next interval starts after delivery, so real times come later. To see responding and delivered reinforcers, run the schedule with contingency-py and a virtual subject from [experiment-io](https://github.com/OperantKit/experiment-io), or with [operantkit-cli](https://github.com/OperantKit/operantkit-cli).
 - **VI and VT times are not the session's times.** They come from an exponential distribution, not from the Fleshler–Hoffman (1962) progression that contingency-py uses.
-- **The `Mult` and `Chain` lanes are not a sequence.** Each component is laid out over the whole duration, not in the order the components would be presented.
-- **Only a subset of the contingency-dsl notation is read.** `Tand`, `Alt`, changeover delays (`COD=2s`), the hyphenated units (`30-s`), annotations, and multi-phase designs are rejected. `RR n` is read as a mean ratio n; a fractional ratio value, such as the probability form `RR 0.2` that schedule-writer writes, is rejected with an error.
+- **The `Mult`, `Chain`, `Tand`, `Alt`, `Mix`, and `Conj` lanes are not a sequence or a joint requirement.** Each component is laid out over the whole duration, not in the order the components would be presented or combined.
+- **Only part of the contingency-dsl notation can be drawn.** Limited holds (`LH`), DRL / DRH / DRO, progressive ratios (`PR`), second-order, trial-based and aversive schedules, and multi-phase designs are read by contingency-dsl-py but raise `ScheduleParseError` saying they cannot be drawn. Annotations (`@reinforcer(...)`) are rejected. `RR n` is read as a mean ratio n; a fractional ratio value, such as the probability form `RR 0.2` that schedule-writer writes, is rejected with an error.
 
 ## For AI coding agents
 
@@ -72,8 +77,10 @@ Guidance for AI coding agents is in [AGENTS.md](AGENTS.md).
 ## Development
 
 ```bash
+git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
 python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/python -m pip install matplotlib pytest pytest-cov hypothesis mypy ruff
+.venv/bin/python -m pip install --no-deps git+https://github.com/OperantKit/contingency-dsl-py -e .
 .venv/bin/pytest
 ```
 

@@ -7,7 +7,7 @@ in the package docstring. It walks the time axis from ``0`` to
 ``duration_s`` and emits ``rf_available`` events at the times reinforcement
 would become available under each supported schedule.
 
-Supported syntax (case-insensitive for the family name):
+Supported syntax (contingency-dsl notation, e.g. ``FI 30s``, ``FI 30-s``, ``FI30s``):
 
     Atomic (time-domain, units accepted: ``s``/``ms``/``min``):
         FI t   - fixed interval, RF available at t, 2t, 3t, ...
@@ -24,14 +24,17 @@ Supported syntax (case-insensitive for the family name):
         CRF    - continuous reinforcement, annotated as response-dependent
         EXT    - extinction, no events emitted
 
-    Compound:
-        Conc(s1, s2, ...)   - concurrent
+    Compound (one lane per component):
+        Conc(s1, s2, ...)   - concurrent (COD=, FRCO= are accepted and ignored)
         Mult(s1, s2, ...)   - multiple
         Chain(s1, s2, ...)  - chained
+        Tand / Alt / Mix / Conj (s1, s2, ...)
 
-The parser is intentionally local (no dependency on ``contingency-py`` or
-``contingency-dsl``); the supported subset is small enough that a hand-rolled
-recursive splitter handles it cleanly.
+The string is read by ``contingency_dsl.parse`` and ``contingency_dsl.analyze``
+and the syntax tree is converted here. Constructs that contingency-dsl reads
+but that have no dry-run timeline (limited hold, DRL/DRH/DRO, PR, second-order,
+trial-based, aversive, multi-phase) raise ``ScheduleParseError``, and so do
+annotations, because no annotation registry is passed.
 
 Headless safety: the matplotlib ``Agg`` backend is selected at import time so
 that callers running on CI / headless servers do not need to set
@@ -41,9 +44,9 @@ that callers running on CI / headless servers do not need to set
 from __future__ import annotations
 
 import random
-import re
 from dataclasses import dataclass
 
+import contingency_dsl as dsl
 import matplotlib
 
 # Force a non-interactive backend before any pyplot import elsewhere in the
@@ -77,7 +80,7 @@ class _Atomic:
 
 @dataclass(frozen=True)
 class _Compound:
-    combinator: str  # upper-case: CONC, MULT, CHAIN
+    combinator: str  # upper-case: CONC, MULT, CHAIN, TAND, ALT, MIX, CONJ
     children: tuple[_Atomic | _Compound, ...]
     raw: str
 
@@ -89,128 +92,104 @@ _Node = _Atomic | _Compound
 # Parser
 # ---------------------------------------------------------------------------
 
-_TIME_DOMAIN_FAMILIES = frozenset({"FI", "VI", "RI", "FT", "VT", "RT"})
 _RATIO_DOMAIN_FAMILIES = frozenset({"FR", "VR", "RR"})
-_PARAMETERLESS_FAMILIES = frozenset({"CRF", "EXT"})
-_ATOMIC_FAMILIES = _TIME_DOMAIN_FAMILIES | _RATIO_DOMAIN_FAMILIES | _PARAMETERLESS_FAMILIES
 
-_COMBINATOR_ALIASES = {
-    "CONC": "CONC",
-    "CONCURRENT": "CONC",
-    "MULT": "MULT",
-    "MULTIPLE": "MULT",
-    "CHAIN": "CHAIN",
-    "CHAINED": "CHAIN",
-}
-
-# "FR 5", "VI 30s", "FI 1.5min", "FT 250ms"
-_ATOMIC_RE = re.compile(
-    r"""
-    ^\s*
-    (?P<family>[A-Za-z]+)        # family name
-    (?:\s+
-        (?P<value>[0-9]+(?:\.[0-9]+)?)
-        \s*
-        (?P<unit>ms|s|min)?       # optional time unit
-    )?
-    \s*$
-    """,
-    re.VERBOSE,
+# Combinators drawn as one lane per component. Conc runs its components side
+# by side; for the sequential and alternating combinators each lane shows the
+# component over the whole duration (the lanes are not a sequence).
+_LANE_COMBINATORS = frozenset(
+    {
+        dsl.Combinator.CONC,
+        dsl.Combinator.MULT,
+        dsl.Combinator.CHAIN,
+        dsl.Combinator.TAND,
+        dsl.Combinator.ALT,
+        dsl.Combinator.MIX,
+        dsl.Combinator.CONJ,
+    }
 )
 
-
-def _split_top_level(args: str) -> list[str]:
-    """Split a comma-separated argument list respecting nested parentheses."""
-
-    parts: list[str] = []
-    depth = 0
-    buf: list[str] = []
-    for ch in args:
-        if ch == "(":
-            depth += 1
-            buf.append(ch)
-        elif ch == ")":
-            depth -= 1
-            if depth < 0:
-                raise ScheduleParseError(f"Unbalanced parentheses in {args!r}")
-            buf.append(ch)
-        elif ch == "," and depth == 0:
-            parts.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(ch)
-    if depth != 0:
-        raise ScheduleParseError(f"Unbalanced parentheses in {args!r}")
-    tail = "".join(buf).strip()
-    if tail:
-        parts.append(tail)
-    return parts
+_TIME_UNIT_TO_SECONDS = {None: 1.0, "s": 1.0, "ms": 0.001, "min": 60.0}
 
 
-def _parse(text: str) -> _Node:
-    raw = text.strip()
-    if not raw:
-        raise ScheduleParseError("Empty schedule string")
+def _format_number(value: float) -> str:
+    return str(int(value)) if value.is_integer() else str(value)
 
-    # Compound? "Name(...)"
-    m = re.match(r"^\s*([A-Za-z]+)\s*\((.*)\)\s*$", raw, re.DOTALL)
-    if m:
-        name = m.group(1).upper()
-        if name in _COMBINATOR_ALIASES:
-            combinator = _COMBINATOR_ALIASES[name]
-            inner_args = _split_top_level(m.group(2))
-            if not inner_args:
-                raise ScheduleParseError(f"{combinator} requires at least one component")
-            children = tuple(_parse(arg) for arg in inner_args)
-            return _Compound(combinator=combinator, children=children, raw=raw)
-        # Fall through: an atomic family that happens to look like Name(...)
-        # is not supported.
-        raise ScheduleParseError(f"Unknown combinator: {name!r}")
 
-    # Atomic
-    am = _ATOMIC_RE.match(raw)
-    if not am:
-        raise ScheduleParseError(f"Could not parse schedule: {raw!r}")
+def _not_drawable(text: str, what: str) -> ScheduleParseError:
+    return ScheduleParseError(
+        f"contingency-dsl reads {text!r} as {what}, but schedule-visualizer cannot draw it: "
+        "only atomic schedules (FR, VR, RR, FI, VI, RI, FT, VT, RT, CRF, EXT) and "
+        "Conc, Mult, Chain, Tand, Alt, Mix, Conj of them have a dry-run timeline"
+    )
 
-    family = am.group("family").upper()
-    value_s = am.group("value")
-    unit = am.group("unit")
 
-    if family not in _ATOMIC_FAMILIES:
-        raise ScheduleParseError(f"Unknown schedule family: {family!r}")
+def _convert_atomic(node: dsl.Atomic) -> _Atomic:
+    family = node.schedule_type.distribution.value + node.schedule_type.domain.value
+    value = node.value
+    unit = node.time_unit
+    raw = f"{family} {_format_number(value)}{unit or ''}"
 
-    if family in _PARAMETERLESS_FAMILIES:
-        if value_s is not None:
-            raise ScheduleParseError(f"{family} takes no parameter, got {value_s!r}")
-        return _Atomic(family=family, parameter=None, raw=raw)
-
-    if value_s is None:
-        raise ScheduleParseError(f"{family} requires a numeric parameter")
-
-    value = float(value_s)
-
-    if family in _TIME_DOMAIN_FAMILIES:
-        if unit == "ms":
-            value /= 1000.0
-        elif unit == "min":
-            value *= 60.0
-        # default "s" or no unit → already in seconds
-    elif family in _RATIO_DOMAIN_FAMILIES:
+    if family in _RATIO_DOMAIN_FAMILIES:
+        # contingency-dsl's parser and analyzer accept these two forms, so the
+        # checks stay here.
         if unit is not None:
             raise ScheduleParseError(
                 f"{family} is a ratio schedule and does not take a time unit ({unit!r})"
             )
-        if value <= 0:
-            raise ScheduleParseError(f"{family} parameter must be positive, got {value}")
         # The ratio value is a response count (RR n is a mean ratio with
         # per-response probability 1/n, not the probability itself), so a
         # fractional value is rejected rather than truncated by int().
         if not value.is_integer():
             raise ScheduleParseError(
-                f"{family} parameter must be an integer response count, got {value_s}"
+                f"{family} parameter must be an integer response count, "
+                f"got {_format_number(value)}"
             )
+        return _Atomic(family=family, parameter=value, raw=raw)
 
-    return _Atomic(family=family, parameter=value, raw=raw)
+    if unit not in _TIME_UNIT_TO_SECONDS:
+        raise ScheduleParseError(f"Unsupported time unit {unit!r} in {raw!r}")
+    return _Atomic(family=family, parameter=value * _TIME_UNIT_TO_SECONDS[unit], raw=raw)
+
+
+def _convert(node: object, text: str) -> _Node:
+    """Turn a contingency-dsl schedule node into the stepper's ``_Atomic`` / ``_Compound``.
+
+    Compound parameters such as ``COD=2s`` and ``FRCO=2`` do not change when a
+    component makes a reinforcer available, so they are not carried over.
+    """
+
+    if isinstance(node, dsl.Atomic):
+        return _convert_atomic(node)
+    if isinstance(node, dsl.Special):
+        return _Atomic(family=node.kind, parameter=None, raw=node.kind)
+    if isinstance(node, dsl.Compound):
+        if node.combinator not in _LANE_COMBINATORS:
+            raise _not_drawable(text, f"a {node.combinator.value} compound")
+        children = tuple(_convert(child, text) for child in node.components)
+        raw = f"{node.combinator.value}({', '.join(child.raw for child in children)})"
+        return _Compound(combinator=node.combinator.value.upper(), children=children, raw=raw)
+    raise _not_drawable(text, f"a {type(node).__name__} schedule")
+
+
+def _parse(text: str) -> _Node:
+    """Read ``text`` with contingency-dsl and convert it for the stepper.
+
+    No annotation registry is passed, so annotations (``@reinforcer(...)``)
+    are rejected by the parser.
+    """
+
+    if not text.strip():
+        raise ScheduleParseError("Empty schedule string")
+    try:
+        # contingency-dsl leaves analyze() unannotated.
+        result: dsl.AnalysisResult = dsl.analyze(dsl.parse(text))  # type: ignore[no-untyped-call]
+    except dsl.DslError as exc:
+        raise ScheduleParseError(f"Could not parse schedule {text!r}: {exc}") from exc
+    program = result.program
+    if not isinstance(program, dsl.Program):
+        raise _not_drawable(text, f"a {type(program).__name__}")
+    return _convert(program.schedule, text)
 
 
 # ---------------------------------------------------------------------------
