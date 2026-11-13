@@ -28,7 +28,7 @@ CLI: `schedule-visualizer visualize "Conc(VI 30s, VI 60s)" --duration 120 --outp
 
 ## Docs
 
-- [README](https://github.com/OperantKit/schedule-visualizer/blob/main/README.md): scope, 30-second example, supported schedule subset
+- [README](https://github.com/OperantKit/schedule-visualizer/blob/main/README.md): scope, example, supported schedule subset
 - [AGENTS.md](https://github.com/OperantKit/schedule-visualizer/blob/main/AGENTS.md): when to use this package and what not to do
 
 ## Related packages
