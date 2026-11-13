@@ -54,7 +54,10 @@ def _build_parser() -> argparse.ArgumentParser:
         "--time-step",
         type=float,
         default=0.1,
-        help="Tick spacing for the renderer (informational). Default: 0.1s.",
+        help=(
+            "Step of the subject that VI/VT/RI/RT are stepped with; their marks lie on "
+            "this grid. Default: 0.1s."
+        ),
     )
     viz.add_argument(
         "--seed",

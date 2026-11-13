@@ -2,14 +2,15 @@
 
 > Dry-run timeline of a reinforcement schedule: from a contingency-dsl string read with contingency-dsl-py (FR, VR, RR, FI, VI, RI, FT, VT, RT, CRF, EXT; Conc, Mult, Chain, Tand, Alt, Mix, Conj) and a duration, lists and draws when reinforcement would become available, one lane per component, without running a session.
 
-schedule-visualizer is part of OperantKit, a set of Python/Rust packages for designing and running operant and respondent conditioning experiments (reinforcement schedules, session recording, analysis). Use it to preview a schedule while designing an experiment. It does not simulate responding: ratio schedules are shown as response-count annotations, and variable intervals are drawn from an exponential distribution for illustration rather than from the Fleshler-Hoffman progression used when the schedule actually runs.
+schedule-visualizer is part of OperantKit, a set of Python/Rust packages for designing and running operant and respondent conditioning experiments (reinforcement schedules, session recording, analysis). Use it to preview a schedule while designing an experiment. It does not simulate responding: ratio schedules are shown as response-count annotations, and VI / VT / RI / RT times are those that contingency-py's schedule with the same seed delivers to a subject responding on every time step (Fleshler-Hoffman intervals for VI / VT).
 
 ## Install
 
 ```bash
 pip install matplotlib
 G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/schedule-visualizer
+pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/schedule-visualizer
+# also build and install contingency-py's contingency_core wheel (core/, maturin)
 ```
 
 ## Minimal example

@@ -31,6 +31,7 @@ classifiers = [
 ]
 dependencies = [
   "contingency-dsl-py>=0.1.1,<0.2",
+  "contingency-py>=0.1.1,<0.2",
   "matplotlib>=3.8",
 ]
 

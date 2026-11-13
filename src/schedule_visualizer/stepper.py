@@ -11,11 +11,17 @@ Supported syntax (contingency-dsl notation, e.g. ``FI 30s``, ``FI 30-s``, ``FI30
 
     Atomic (time-domain, units accepted: ``s``/``ms``/``min``):
         FI t   - fixed interval, RF available at t, 2t, 3t, ...
-        VI t   - variable interval (mean t), times sampled with seed
-        RI t   - random interval (mean t), Bernoulli at each second tick
         FT t   - fixed time, same as FI for availability purposes
-        VT t   - variable time, same emission as VI
-        RT t   - random time, same emission as RI
+        VI t   - variable interval (mean t), contingency-py's VI
+        VT t   - variable time (mean t), contingency-py's VT
+        RI t   - random interval (mean t), contingency-py's RI
+        RT t   - random time (mean t), contingency-py's RT
+
+    VI/VT/RI/RT build the schedule class of ``contingency.schedules`` with the
+    leaf's seed and step it once at 0 and then every ``time_step_s``: VI and
+    RI with one response per step, VT and RT with none. A mark is the first
+    step at or after the moment the reinforcer becomes available, so it lies
+    on the ``time_step_s`` grid. FI/FT are the closed-form times.
 
     Atomic (ratio-domain, response-dependent — annotated, not placed):
         FR n   - fixed ratio, annotated as rf_after_response_n=n
@@ -43,11 +49,13 @@ that callers running on CI / headless servers do not need to set
 
 from __future__ import annotations
 
-import random
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import contingency_dsl as dsl
 import matplotlib
+from contingency import ResponseEvent, Schedule
+from contingency.schedules import RI, RT, VI, VT
 
 # Force a non-interactive backend before any pyplot import elsewhere in the
 # process. This makes the package safe to import on headless CI runners.
@@ -207,7 +215,7 @@ def _step_atomic(
     node: _Atomic,
     timeline: ScheduleTimeline,
     component: str,
-    rng: random.Random,
+    seed: int | None,
 ) -> None:
     family = node.family
     duration = timeline.duration_s
@@ -276,54 +284,86 @@ def _step_atomic(
             t += interval
         return
 
-    if family in {"VI", "VT"}:
-        # Variable interval: sample successive intervals from an exponential
-        # distribution with the given mean (memoryless approximation; for
-        # dry-run visualization purposes Fleshler-Hoffman would also be valid
-        # but the seed-driven exponential is faithful enough and trivially
-        # deterministic).
-        t = 0.0
-        while True:
-            delta = rng.expovariate(1.0 / interval)
-            t += delta
-            if t > duration + 1e-9:
-                return
-            timeline.add_event(
-                TimelineEvent(
-                    timestamp=t,
-                    event_type=EVENT_RF_AVAILABLE,
-                    label=f"{family} mean={interval}s",
-                    component=component,
-                )
+    # VI / VT / RI / RT: contingency-py's schedule with this leaf's seed.
+    for t in _engine_times(family, interval, seed, duration, timeline.time_step_s):
+        timeline.add_event(
+            TimelineEvent(
+                timestamp=t,
+                event_type=EVENT_RF_AVAILABLE,
+                label=f"{family} mean={interval}s",
+                component=component,
             )
+        )
 
-    if family in {"RI", "RT"}:
-        # Random interval: at each integer-second tick, RF becomes available
-        # with probability 1/mean. (For sub-second means we still tick at 1s
-        # but cap probability at 1.0.)
-        p = min(1.0, 1.0 / interval)
-        t = 1.0
-        while t <= duration + 1e-9:
-            if rng.random() < p:
-                timeline.add_event(
-                    TimelineEvent(
-                        timestamp=t,
-                        event_type=EVENT_RF_AVAILABLE,
-                        label=f"{family} mean={interval}s",
-                        component=component,
-                    )
-                )
-            t += 1.0
+
+def _engine_times(
+    family: str,
+    mean_s: float,
+    seed: int | None,
+    duration_s: float,
+    time_step_s: float,
+) -> list[float]:
+    """Reinforced times of contingency-py's VI/VT/RI/RT under a fixed subject.
+
+    The schedule is stepped once at ``0.0`` and then every ``time_step_s``.
+    VI and RI get one response on every step, VT and RT none, so each time is
+    the first step at or after the moment the reinforcer becomes available
+    (the marks lie on the ``time_step_s`` grid).
+    """
+
+    schedule = _ENGINE_FACTORIES[family](mean_s, seed)
+    respond = family in _RESPONSE_DEPENDENT_TIME_FAMILIES
+    schedule.step(0.0, None)
+    times: list[float] = []
+    k = 1
+    while (now := round(k * time_step_s, 9)) <= duration_s + 1e-9:
+        event = ResponseEvent(now) if respond else None
+        if schedule.step(now, event).reinforced:
+            times.append(now)
+        k += 1
+    return times
+
+
+_ENGINE_FACTORIES: dict[str, Callable[[float, int | None], Schedule]] = {
+    "VI": lambda mean, seed: VI(mean, seed=seed),
+    "VT": lambda mean, seed: VT(mean, seed=seed),
+    "RI": lambda mean, seed: RI(mean, seed=seed),
+    "RT": lambda mean, seed: RT(mean, seed=seed),
+}
+_RESPONSE_DEPENDENT_TIME_FAMILIES = frozenset({"VI", "RI"})
+
+
+class _Seeds:
+    """Hands ``seed``, ``seed + 1``, ... to the stochastic leaves, left to right.
+
+    This is the assignment contingency-py's ``from_dsl`` makes for
+    ``@algorithm(seed=S)``: VR and RR leaves take a seed too, although the
+    stepper draws nothing for them. With ``seed=None`` every leaf gets
+    ``None`` (a fresh sequence on each call).
+    """
+
+    def __init__(self, seed: int | None) -> None:
+        self._next = seed
+
+    def take(self) -> int | None:
+        value = self._next
+        if value is not None:
+            self._next = value + 1
+        return value
+
+
+_STOCHASTIC_FAMILIES = frozenset({"VR", "RR", "VI", "VT", "RI", "RT"})
 
 
 def _step_node(
     node: _Node,
     timeline: ScheduleTimeline,
     component: str,
-    rng: random.Random,
+    seeds: _Seeds,
 ) -> None:
     if isinstance(node, _Atomic):
-        _step_atomic(node, timeline, component, rng)
+        seed = seeds.take() if node.family in _STOCHASTIC_FAMILIES else None
+        _step_atomic(node, timeline, component, seed)
         return
 
     # Compound: each child gets its own component lane.
@@ -331,7 +371,7 @@ def _step_node(
         child_label = _component_label(child, idx)
         if component:
             child_label = f"{component} / {child_label}"
-        _step_node(child, timeline, child_label, rng)
+        _step_node(child, timeline, child_label, seeds)
 
 
 def step_schedule(
@@ -349,12 +389,13 @@ def step_schedule(
     duration_s
         Length of the dry-run window, in seconds. Must be positive.
     time_step_s
-        Tick spacing for the renderer (informational; the stepper itself
-        emits events at their natural floating-point timestamps).
+        Step of the fixed subject that contingency-py's VI/VT/RI/RT are
+        stepped with; their marks lie on this grid. FI/FT marks are the
+        closed-form times and do not depend on it.
     seed
-        RNG seed for stochastic schedules (VI/VT, RI/RT, VR/RR). When
-        ``None``, a fresh non-deterministic RNG is used. Pin the seed in
-        tests for reproducibility.
+        Seed for the stochastic leaves (VR, RR, VI, VT, RI, RT), given left
+        to right as ``seed``, ``seed + 1``, ... as contingency-py's
+        ``from_dsl`` does. When ``None``, each call draws a fresh sequence.
 
     Returns
     -------
@@ -381,6 +422,5 @@ def step_schedule(
         time_step_s=time_step_s,
         schedule_str=schedule_str,
     )
-    rng = random.Random(seed)
-    _step_node(node, timeline, component="", rng=rng)
+    _step_node(node, timeline, component="", seeds=_Seeds(seed))
     return timeline
