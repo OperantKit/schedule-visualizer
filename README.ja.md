@@ -10,18 +10,17 @@ schedule-visualizer は、`Conc(FI 30s, VI 60s)` のようなスケジュール�
 
 ## インストール
 
-Python 3.11 以上。schedule-visualizer はまだ PyPI に公開されていません。スケジュールの文字列は [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) で読み、VI・VT・RI・RT の時刻は [contingency-py](https://github.com/OperantKit/contingency-py) のスケジュールから取ります。どちらもまだ PyPI にありません。これらを GitHub から依存の解決なしでまとめて入れ、matplotlib は PyPI から入れます。
+Python 3.11 以上。schedule-visualizer はまだ PyPI に公開されていません。スケジュールの文字列は [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) で読み、VI・VT・RI・RT の時刻は [contingency-py](https://github.com/OperantKit/contingency-py) のスケジュールから取ります。どちらもまだ PyPI にありません。これらを GitHub からまとめて入れます。matplotlib は pip が PyPI から入れます。
 
 ```bash
-pip install matplotlib
 # PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
 G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/schedule-visualizer
+pip install $G/contingency-dsl-py $G/contingency-py $G/schedule-visualizer
 ```
 
 contingency-py のスケジュールのクラスには、拡張モジュール `contingency_core` (contingency-rs のエンジン) も要ります。これもパッケージ索引にありません。contingency-py の `core/` ディレクトリから [maturin](https://www.maturin.rs/) と Rust の道具で wheel を作り、入れてください (手順は contingency-py の README の「Rust engine wheel」の節)。入っていないと、VI・VT・RI・RT の成分を描くときに contingency-py の `ScheduleConfigError` になり、そのメッセージに入れ方が書かれています。
 
-`--no-deps` が要るのは、GitHub から作ったパッケージには開発版の版番号が付き、互いの版の範囲を満たさないため、そのままの `pip install` が `ResolutionImpossible` で止まるからです。同じ理由で `pip check` は OperantKit のパッケージの版の食い違いを報告しますが、下の例には影響しません。
+依存は pip が解決するので、`pip check` は何も報告しません。
 
 ## 例
 
