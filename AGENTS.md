@@ -28,8 +28,6 @@ Use behavior-analytic terms: *reinforcer* (not "reward"), *discriminative stimul
 
 ## Why not plot the schedule by hand?
 
-(Moved from README.md unchanged.)
-
 - **One call from a schedule string to a figure.** `step_schedule` reads the string with contingency-dsl-py and draws atomic FR, VR, RR, FI, VI, RI, FT, VT, RT, CRF, EXT and compound `Conc`, `Mult`, `Chain`, `Tand`, `Alt`, `Mix`, `Conj`; other contingency-dsl constructs (LH, DRL, PR, multi-phase designs, annotations) raise `ScheduleParseError` and `render_timeline` draws one lane per component.
 - **Response-dependent schedules are not faked.** Ratio schedules are shown as annotations (`rf_after_response_n=N`), not as times, because their reinforcers depend on responses that a dry run does not have; `EXT` is marked as "no reinforcement".
 - **Reproducible.** Variable and random schedules take a `seed`; the CLI has `--seed`.
