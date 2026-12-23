@@ -16,8 +16,6 @@ Python 3.11 以上。schedule-visualizer はまだ PyPI に公開されていな
 pip install git+https://github.com/OperantKit/schedule-visualizer
 ```
 
-contingency-py のスケジュールのクラスには、拡張モジュール `contingency_core` (contingency-rs のエンジン) も要ります。これもパッケージ索引にありません。contingency-py の `core/` ディレクトリから [maturin](https://www.maturin.rs/) と Rust の道具で wheel を作り、入れてください (手順は contingency-py の README の「Rust engine wheel」の節)。入っていないと、VI・VT・RI・RT の成分を描くときに contingency-py の `ScheduleConfigError` になり、そのメッセージに入れ方が書かれています。
-
 依存は pip が解決するので、`pip check` は何も報告しません。
 
 ## 例
@@ -76,7 +74,6 @@ AI のコーディングエージェント向けの案内は [AGENTS.md](AGENTS.
 git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"
-# その後、contingency_core の wheel を作って入れる（インストールの節）。
 .venv/bin/pytest
 ```
 

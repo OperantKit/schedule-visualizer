@@ -16,8 +16,6 @@ Python 3.11 or newer. schedule-visualizer is not on PyPI yet; install it from Gi
 pip install git+https://github.com/OperantKit/schedule-visualizer
 ```
 
-The schedule classes of contingency-py also need the `contingency_core` extension module (the contingency-rs engine), which is not on a package index yet: build its wheel from the `core/` directory of contingency-py with [maturin](https://www.maturin.rs/) and a Rust toolchain, as described in the "Rust engine wheel" section of the contingency-py README, and install it. Without it, drawing a VI, VT, RI, or RT component raises contingency-py's `ScheduleConfigError`, which says how to install it.
-
 pip resolves the dependencies between them, and `pip check` reports nothing.
 
 ## Example
@@ -76,7 +74,6 @@ Guidance for AI coding agents is in [AGENTS.md](AGENTS.md).
 git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"
-# Then build and install the contingency_core wheel (see Installation).
 .venv/bin/pytest
 ```
 

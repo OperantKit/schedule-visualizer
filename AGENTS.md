@@ -31,10 +31,10 @@ Use behavior-analytic terms: *reinforcer* (not "reward"), *discriminative stimul
 - **One call from a schedule string to a figure.** `step_schedule` reads the string with contingency-dsl-py and draws atomic FR, VR, RR, FI, VI, RI, FT, VT, RT, CRF, EXT and compound `Conc`, `Mult`, `Chain`, `Tand`, `Alt`, `Mix`, `Conj`; other contingency-dsl constructs (LH, DRL, PR, multi-phase designs, annotations) raise `ScheduleParseError` and `render_timeline` draws one lane per component.
 - **Response-dependent schedules are not faked.** Ratio schedules are shown as annotations (`rf_after_response_n=N`), not as times, because their reinforcers depend on responses that a dry run does not have; `EXT` is marked as "no reinforcement".
 - **Reproducible.** Variable and random schedules take a `seed`; the CLI has `--seed`.
-- **Same times as the engine.** VI, VT, RI, and RT come from contingency-py's schedule classes with the same seed (Fleshler-Hoffman intervals for VI / VT), not from a separate generator. This needs contingency-py and its `contingency_core` extension module (the contingency-rs engine, built with maturin and a Rust toolchain); the other runtime dependencies are matplotlib and contingency-dsl-py.
+- **Same times as the engine.** VI, VT, RI, and RT come from contingency-py's schedule classes with the same seed (Fleshler-Hoffman intervals for VI / VT), not from a separate generator. This needs contingency-py and its `contingency_core` extension module (the contingency-rs engine, which pip installs with it); the other runtime dependencies are matplotlib and contingency-dsl-py.
 
 ## Working on this repository
 
-- Python 3.11+. Create the environment as in the Development section of README.md (contingency-dsl-py and contingency-py come from PyPI, and the `contingency_core` wheel is built from contingency-py's `core/`); run `.venv/bin/pytest`.
+- Python 3.11+. Create the environment as in the Development section of README.md (contingency-dsl-py and contingency-py come from PyPI); run `.venv/bin/pytest`.
 - `README.md` (English) is canonical; keep `README.ja.md` in sync in the same commit.
 - Every `python` code block in the READMEs is executed in order by `tests/test_readme_examples.py`.
