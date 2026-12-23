@@ -35,6 +35,6 @@ Use behavior-analytic terms: *reinforcer* (not "reward"), *discriminative stimul
 
 ## Working on this repository
 
-- Python 3.11+. Create the environment as in the Development section of README.md (contingency-dsl-py and contingency-py are installed from GitHub with `--no-deps`, and the `contingency_core` wheel is built from contingency-py's `core/`); run `.venv/bin/pytest`.
+- Python 3.11+. Create the environment as in the Development section of README.md (contingency-dsl-py and contingency-py come from PyPI, and the `contingency_core` wheel is built from contingency-py's `core/`); run `.venv/bin/pytest`.
 - `README.md` (English) is canonical; keep `README.ja.md` in sync in the same commit.
 - Every `python` code block in the READMEs is executed in order by `tests/test_readme_examples.py`.

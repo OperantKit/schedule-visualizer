@@ -7,9 +7,7 @@ schedule-visualizer is part of OperantKit, a set of Python/Rust packages for des
 ## Install
 
 ```bash
-pip install matplotlib
-G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/schedule-visualizer
+pip install git+https://github.com/OperantKit/schedule-visualizer
 # also build and install contingency-py's contingency_core wheel (core/, maturin)
 ```
 

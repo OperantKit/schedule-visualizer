@@ -10,15 +10,13 @@ schedule-visualizer draws, from a schedule expression such as `Conc(FI 30s, VI 6
 
 ## Installation
 
-Python 3.11 or newer. schedule-visualizer is not on PyPI yet. It reads schedule strings with [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) and takes the VI, VT, RI, and RT times from the schedules of [contingency-py](https://github.com/OperantKit/contingency-py), neither of which is on PyPI; install them from GitHub together. pip takes matplotlib from PyPI:
+Python 3.11 or newer. schedule-visualizer is not on PyPI yet; install it from GitHub. It reads schedule strings with [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) and takes the VI, VT, RI, and RT times from the schedules of [contingency-py](https://github.com/OperantKit/contingency-py); pip takes both and matplotlib from PyPI:
 
 ```bash
-# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
-G=git+https://github.com/OperantKit
-pip install $G/contingency-dsl-py $G/contingency-py $G/schedule-visualizer
+pip install git+https://github.com/OperantKit/schedule-visualizer
 ```
 
-The schedule classes of contingency-py also need the `contingency_core` extension module (the contingency-rs engine), which is not on a package index either: build its wheel from the `core/` directory of contingency-py with [maturin](https://www.maturin.rs/) and a Rust toolchain, as described in the "Rust engine wheel" section of the contingency-py README, and install it. Without it, drawing a VI, VT, RI, or RT component raises contingency-py's `ScheduleConfigError`, which says how to install it.
+The schedule classes of contingency-py also need the `contingency_core` extension module (the contingency-rs engine), which is not on a package index yet: build its wheel from the `core/` directory of contingency-py with [maturin](https://www.maturin.rs/) and a Rust toolchain, as described in the "Rust engine wheel" section of the contingency-py README, and install it. Without it, drawing a VI, VT, RI, or RT component raises contingency-py's `ScheduleConfigError`, which says how to install it.
 
 pip resolves the dependencies between them, and `pip check` reports nothing.
 
@@ -77,8 +75,7 @@ Guidance for AI coding agents is in [AGENTS.md](AGENTS.md).
 ```bash
 git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
 python -m venv .venv
-.venv/bin/python -m pip install matplotlib pytest pytest-cov hypothesis mypy ruff
-.venv/bin/python -m pip install --no-deps git+https://github.com/OperantKit/contingency-dsl-py git+https://github.com/OperantKit/contingency-py -e .
+.venv/bin/python -m pip install -e ".[dev]"
 # Then build and install the contingency_core wheel (see Installation).
 .venv/bin/pytest
 ```
