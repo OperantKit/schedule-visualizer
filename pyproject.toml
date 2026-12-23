@@ -30,8 +30,8 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Visualization",
 ]
 dependencies = [
-  "contingency-dsl-py>=0.1.1,<0.2",
-  "contingency-py>=0.1.1,<0.2",
+  "operantkit-contingency-dsl-py>=0.1.1,<0.2",
+  "operantkit-contingency-py>=0.1.1,<0.2",
   "matplotlib>=3.8",
 ]
 
