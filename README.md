@@ -2,87 +2,74 @@
 
 :jp: [日本語版 README](README.ja.md)
 
-schedule-visualizer draws, from a schedule expression such as `Conc(FI 30s, VI 60s)`, a timeline of when each component would make a reinforcer available. It is for designing an experiment or teaching schedules: you can see the spacing of reinforcer availability before anything is run. Within [OperantKit](https://github.com/OperantKit), it previews the expressions that [schedule-writer](https://github.com/OperantKit/schedule-writer) builds and [contingency-py](https://github.com/OperantKit/contingency-py) runs.
+**What is the difference between FI 30 s and VI 30 s? One figure shows it.** This tool takes a schedule expression and draws the times when reinforcers are set up.
 
-- **From a string to a figure in two calls,** one lane per component.
-- **No invented times.** Ratio schedules depend on responses, so they are labeled, not placed on the time axis.
-- **Same figure every time** for a given `seed`.
+<p align="center"><img src="docs/assets/fi-vi-seed3.png" width="820" alt="A 300-second time axis. The FI 30-s lane has evenly spaced marks every 30 s, and the marks in the VI 30-s lane bunch up and spread out"></p>
 
-## Installation
+```bash
+schedule-visualizer visualize "Conc(FI 30-s, VI 30-s)" --duration 300 --seed 3 --output fi-vi.png
+```
 
-Python 3.11 or newer. schedule-visualizer is not on PyPI yet; install it from GitHub. It reads schedule strings with [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) and takes the VI, VT, RI, and RT times from the schedules of [contingency-py](https://github.com/OperantKit/contingency-py); pip takes both and matplotlib from PyPI:
+Both average 30 seconds. FI, below, ticks every 30 seconds. VI, above, sometimes waits just over one second and sometimes a full minute.
+
+- **See it before you run it.** No subject, no session. One expression makes the figure.
+- **The values are the ones a session uses.** VI intervals come from the same Fleshler–Hoffman progression as in contingency-py.
+- **Same seed, same figure.** You can remake the figure of a paper or a lecture at any time.
+- **One lane for each component.** Compare the parts of a concurrent, chained, or multiple schedule side by side.
 
 ```bash
 pip install git+https://github.com/OperantKit/schedule-visualizer
 ```
 
-pip resolves the dependencies between them, and `pip check` reports nothing.
+Python 3.11 or newer. The package is not on PyPI.
 
-## Example
+## Look at the longest wait before you settle on a value
 
-List the times at which each component of `Conc(FI 30s, VI 60s)` makes a reinforcer available during the first 2 min, and draw the timeline:
+The same VI 30 s comes out differently with another seed. With seed 1, there is not a single mark from 79 to 183 seconds.
+
+<p align="center"><img src="docs/assets/fi-vi-seed1.png" width="820" alt="The same schedule drawn with seed 1. The VI 30-s lane has no marks from 79 to 183 seconds"></p>
+
+In a short session, that gap alone could change your result. You can read the times in Python too, and compare the candidates by number.
 
 ```python
-from schedule_visualizer.render import render_timeline
 from schedule_visualizer.stepper import step_schedule
 
-timeline = step_schedule("Conc(FI 30s, VI 60s)", duration_s=120.0, seed=7)
-for event in timeline.events():
-    if event.event_type == "rf_available":
-        print(round(event.timestamp, 1), event.component)
-# 30.0 comp1: FI 30s
-# 60.0 comp1: FI 30s
-# 90.0 comp1: FI 30s
-# 94.6 comp2: VI 60s
-# 120.0 comp1: FI 30s
-render_timeline(timeline, "conc.png")  # one lane per component
+for seed in (1, 3):
+    timeline = step_schedule("VI 30-s", duration_s=300.0, seed=seed)
+    times = [e.timestamp for e in timeline.events() if e.event_type == "rf_available"]
+    waits = [b - a for a, b in zip([0.0, *times], times)]
+    print(seed, len(times), round(max(waits), 1))
+# 1 8 104.6
+# 3 10 63.0
 ```
 
-The same from the command line:
+From the left: the seed, how many reinforcers are set up in 300 seconds, and the longest interval in seconds.
 
-```bash
-schedule-visualizer visualize "Conc(FI 30s, VI 60s)" --duration 120 --seed 7 --output conc.png
-```
+## What is drawn
 
-## What it shows
-
-| Schedule | On the timeline |
+| Schedule | On the time axis |
 |---|---|
-| `FI t`, `FT t` | A marker at t, 2t, 3t, … |
-| `VI t`, `VT t` | Markers at the times contingency-py's `VI` / `VT` with mean t delivers a reinforcer (Fleshler–Hoffman intervals; `seed` fixes them) |
-| `RI t`, `RT t` | Markers at the times contingency-py's `RI` / `RT` with mean t delivers a reinforcer (`seed` fixes them) |
-| `FR n`, `VR n`, `RR n`, `CRF` | A label (`rf_after_response_n=n`), because the reinforcer depends on responses |
-| `EXT` | A label "no reinforcement" |
-| `Conc(...)`, `Mult(...)`, `Chain(...)`, `Tand(...)`, `Alt(...)`, `Mix(...)`, `Conj(...)` | One lane per component |
+| `FI 30-s`, `VI 60-s`, `FT 30-s` | A mark each time a reinforcer is set up |
+| `FR 5`, `VR 20` | A label, because the time depends on the responses |
+| `Conc(...)`, `Chain(...)`, `Mult(...)` | One lane for each component |
 
-The string is read with contingency-dsl-py, so it is written in contingency-dsl notation: times take the units `s`, `ms`, or `min`, with or without a space or hyphen (`FI 30s`, `FI30s`, `VI 30-s`, `VI 2min`), and a changeover delay or ratio (`COD=2s`, `FRCO=2`) is accepted and does not change the lanes. Family and combinator names are case-sensitive (`FI`, `Conc`). Anything else raises `ScheduleParseError`.
+[How to read the figure →](docs/en/reading-the-figure.md)
 
-## Limitations
+## Before and after
 
-- **It is not a simulation.** There is no subject and no responding. Each FI marker assumes the reinforcer is collected the moment it becomes available; in a session the next interval starts after delivery, so real times come later. To see responding and delivered reinforcers, run the schedule with contingency-py and a virtual subject from [experiment-io](https://github.com/OperantKit/experiment-io), or with [operantkit-cli](https://github.com/OperantKit/operantkit-cli).
-- **VI, VT, RI, and RT marks lie on a grid.** They are the times contingency-py's schedule with the same seed delivers a reinforcer when it is stepped every `time_step_s` (default 0.1 s) with one response per step (VI, RI) or none (VT, RT), so a mark is the first step at or after the moment the reinforcer becomes available. The stochastic components take `seed`, `seed + 1`, … from left to right, as contingency-py's `from_dsl` does for `@algorithm(seed=…)`. In a session, responding comes later than every step, so the reinforcers and the intervals after them come later.
-- **The `Mult`, `Chain`, `Tand`, `Alt`, `Mix`, and `Conj` lanes are not a sequence or a joint requirement.** Each component is laid out over the whole duration, not in the order the components would be presented or combined.
-- **Only part of the contingency-dsl notation can be drawn.** Limited holds (`LH`), DRL / DRH / DRO, progressive ratios (`PR`), second-order, trial-based and aversive schedules, and multi-phase designs are read by contingency-dsl-py but raise `ScheduleParseError` saying they cannot be drawn. Annotations (`@reinforcer(...)`) are rejected. `RR n` is read as a mean ratio n; a fractional ratio value, such as the probability form `RR 0.2` that schedule-writer writes, is rejected with an error.
+| Step | Package |
+|---|---|
+| Build the expression out of blocks | [schedule-writer →](https://github.com/OperantKit/schedule-writer) |
+| Run the schedule you chose with a subject | [operantkit-cli →](https://github.com/OperantKit/operantkit-cli) |
 
-## For AI coding agents
+## Good to know
 
-Guidance for AI coding agents is in [AGENTS.md](AGENTS.md).
+- The marks assume that each reinforcer is taken as soon as it is set up. In a session, waiting for a response makes the times later.
+- The lanes of `Chain`, `Mult`, and `Tand` all start at 0. They do not show the order in which the components are presented.
+- DRL, DRO, limited hold, progressive ratio, and discrete-trial schedules stop with an error that says they cannot be drawn.
 
-## Development
+[Notes for AI coding agents](AGENTS.md)
 
-```bash
-git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
-python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/pytest
-```
+To work on this package, run `pip install -e ".[dev]"` and `pytest` in a clone.
 
-Every `python` block in both READMEs is run by `tests/test_readme_examples.py`.
-
-## References
-
-Fleshler, M., & Hoffman, H. S. (1962). A progression for generating variable-interval schedules. *Journal of the Experimental Analysis of Behavior, 5*(4), 529–530. https://doi.org/10.1901/jeab.1962.5-529
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT License. See [LICENSE](LICENSE).

@@ -35,6 +35,7 @@ Use behavior-analytic terms: *reinforcer* (not "reward"), *discriminative stimul
 
 ## Working on this repository
 
-- Python 3.11+. Create the environment as in the Development section of README.md (contingency-dsl-py and contingency-py come from PyPI); run `.venv/bin/pytest`.
-- `README.md` (English) is canonical; keep `README.ja.md` in sync in the same commit.
+- Python 3.11+. Create the environment with `python -m venv .venv` and `.venv/bin/python -m pip install -e ".[dev]"` (contingency-dsl-py and contingency-py come from PyPI); run `.venv/bin/pytest`.
+- `README.md` (English) is canonical; keep `README.ja.md` in sync in the same commit. Details go in `docs/`, not in the README.
 - Every `python` code block in the READMEs is executed in order by `tests/test_readme_examples.py`.
+- `docs/assets/fi-vi-seed3.png` and `fi-vi-seed1.png` are the output of the README command with `--seed 3` and `--seed 1`.

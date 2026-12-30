@@ -2,87 +2,74 @@
 
 :gb: [English README](README.md)
 
-schedule-visualizer は、`Conc(FI 30s, VI 60s)` のようなスケジュールの式から、各成分がいつ強化子を利用可能にするかを時間軸の図にします。実験の設計やスケジュールの授業に使うもので、何も走らせる前に強化の利用可能になる間隔を目で確かめられます。[OperantKit](https://github.com/OperantKit) の中では、[schedule-writer](https://github.com/OperantKit/schedule-writer) が組み立て [contingency-py](https://github.com/OperantKit/contingency-py) が実行する式を、前もって見せる役目を持ちます。
+**FI 30 秒と VI 30 秒は、どこが違うのか。1 枚で見えます。** スケジュールの式から、強化子が用意される時刻を時間軸に描く道具です。
 
-- **文字列から図まで 2 回の呼び出し。** 成分ごとに 1 本のレーンです。
-- **作り話の時刻を置かない。** 比率スケジュールは反応に依存するので、時間軸に置かずに注記で示します。
-- **同じ `seed` なら毎回同じ図。**
+<p align="center"><img src="docs/assets/fi-vi-seed3.png" width="820" alt="300 秒の時間軸。FI 30-s の段は印が 30 秒ごとに等間隔で並び、VI 30-s の段は印が固まったり空いたりしている"></p>
 
-## インストール
+```bash
+schedule-visualizer visualize "Conc(FI 30-s, VI 30-s)" --duration 300 --seed 3 --output fi-vi.png
+```
 
-Python 3.11 以上。schedule-visualizer はまだ PyPI に公開されていないので、GitHub から入れます。スケジュールの文字列は [contingency-dsl-py](https://github.com/OperantKit/contingency-dsl-py) で読み、VI・VT・RI・RT の時刻は [contingency-py](https://github.com/OperantKit/contingency-py) のスケジュールから取ります。この 2 つと matplotlib は pip が PyPI から入れます。
+平均はどちらも 30 秒。下の FI は 30 秒ごとに刻み、上の VI は 1 秒あまりしか空かないことも、1 分待たせることもあります。
+
+- **走らせる前に見えます。** 被験体もセッションも要りません。式 1 行で図になります。
+- **描くのは、実際に使われる値です。** VI の間隔は、contingency-py が使うのと同じ Fleshler–Hoffman の数列から取ります。
+- **種が同じなら、図も同じです。** 論文や講義の図を、いつでも作り直せます。
+- **成分ごとに 1 段。** 並立も連鎖も多元も、中身を並べて比べられます。
 
 ```bash
 pip install git+https://github.com/OperantKit/schedule-visualizer
 ```
 
-依存は pip が解決するので、`pip check` は何も報告しません。
+Python 3.11 以上で使えます。PyPI にはありません。
 
-## 例
+## 値を決める前に、いちばん長い待ち時間を見る
 
-`Conc(FI 30s, VI 60s)` の各成分が最初の 2 分間に強化子を利用可能にする時刻を並べ、時間軸の図を描きます。
+同じ VI 30 秒でも、乱数の種が違えば並び方は変わります。種を 1 にすると、79 秒から 183 秒まで印が 1 つもありません。
+
+<p align="center"><img src="docs/assets/fi-vi-seed1.png" width="820" alt="同じスケジュールを種 1 で描いた図。VI 30-s の段は 79 秒から 183 秒まで印がない"></p>
+
+短いセッションなら、この空白だけで結果が変わりかねません。時刻は Python からも読めるので、候補を数字で比べられます。
 
 ```python
-from schedule_visualizer.render import render_timeline
 from schedule_visualizer.stepper import step_schedule
 
-timeline = step_schedule("Conc(FI 30s, VI 60s)", duration_s=120.0, seed=7)
-for event in timeline.events():
-    if event.event_type == "rf_available":
-        print(round(event.timestamp, 1), event.component)
-# 30.0 comp1: FI 30s
-# 60.0 comp1: FI 30s
-# 90.0 comp1: FI 30s
-# 94.6 comp2: VI 60s
-# 120.0 comp1: FI 30s
-render_timeline(timeline, "conc.png")  # 成分ごとに 1 本のレーン
+for seed in (1, 3):
+    timeline = step_schedule("VI 30-s", duration_s=300.0, seed=seed)
+    times = [e.timestamp for e in timeline.events() if e.event_type == "rf_available"]
+    waits = [b - a for a, b in zip([0.0, *times], times)]
+    print(seed, len(times), round(max(waits), 1))
+# 1 8 104.6
+# 3 10 63.0
 ```
 
-コマンドラインでは次のとおりです。
+左から、種、300 秒の間に用意される強化子の数、最も長い間隔 (秒) です。
 
-```bash
-schedule-visualizer visualize "Conc(FI 30s, VI 60s)" --duration 120 --seed 7 --output conc.png
-```
-
-## 何が描かれるか
+## 描かれるもの
 
 | スケジュール | 時間軸での表示 |
 |---|---|
-| `FI t`、`FT t` | t、2t、3t、… に印 |
-| `VI t`、`VT t` | 平均 t の contingency-py の `VI`・`VT` が強化子を出す時刻に印 (Fleshler–Hoffman の間隔。`seed` で固定されます) |
-| `RI t`、`RT t` | 平均 t の contingency-py の `RI`・`RT` が強化子を出す時刻に印 (`seed` で固定されます) |
-| `FR n`、`VR n`、`RR n`、`CRF` | 注記 (`rf_after_response_n=n`)。強化子が反応に依存するため |
-| `EXT` | 「強化なし」の注記 |
-| `Conc(...)`、`Mult(...)`、`Chain(...)`、`Tand(...)`、`Alt(...)`、`Mix(...)`、`Conj(...)` | 成分ごとに 1 本のレーン |
+| `FI 30-s`、`VI 60-s`、`FT 30-s` | 強化子が用意される時刻ごとに印 |
+| `FR 5`、`VR 20` | 注記。時刻が反応しだいで変わるため |
+| `Conc(...)`、`Chain(...)`、`Mult(...)` | 成分ごとに 1 段 |
 
-文字列は contingency-dsl-py で読むので、contingency-dsl の書き方で書きます。時間の単位は `s`、`ms`、`min` で、空白やハイフンは有っても無くても構いません (`FI 30s`、`FI30s`、`VI 30-s`、`VI 2min`)。切り替え遅延・切替比率 (`COD=2s`、`FRCO=2`) は受け付け、レーンは変わりません。スケジュールと組み合わせの名前は大文字と小文字を区別します (`FI`、`Conc`)。それ以外は `ScheduleParseError` になります。
+[図の読み方 →](docs/ja/reading-the-figure.md)
 
-## 制限
+## 前と後
 
-- **シミュレーションではありません。** 被験体も反応もありません。FI の印は、強化子が利用可能になった瞬間に受け取られたとみなした時刻です。実際のセッションでは強化子の提示の後に次の間隔が始まるので、実際の時刻はこれより遅れます。反応と提示された強化子を見るには、contingency-py と [experiment-io](https://github.com/OperantKit/experiment-io) の仮想被験体、または [operantkit-cli](https://github.com/OperantKit/operantkit-cli) でスケジュールを走らせてください。
-- **VI・VT・RI・RT の印は格子の上に乗ります。** 同じ seed の contingency-py のスケジュールを `time_step_s` (既定 0.1 秒) ごとに進め、VI・RI には毎回 1 反応、VT・RT には反応なしを当てたときに強化子が出た時刻です。つまり印は、強化子が利用可能になった瞬間以後の最初の刻みです。確率的な成分には左から順に `seed`、`seed + 1`、… を渡します (contingency-py の `from_dsl` が `@algorithm(seed=…)` に対して行う割り当てと同じ)。実際のセッションでは反応が毎回の刻みより遅れるので、強化子とその後の間隔はこれより遅れます。
-- **`Mult`、`Chain`、`Tand`、`Alt`、`Mix`、`Conj` のレーンは、順序も組み合わせの条件も表しません。** どの成分も全区間にわたって並べており、成分が提示される順や組み合わさり方にはなっていません。
-- **描けるのは contingency-dsl の書き方の一部だけです。** 制限時間 (`LH`)、DRL・DRH・DRO、累進比率 (`PR`)、二次スケジュール、試行型・嫌悪制御のスケジュール、複数の段階からなる実験計画は、contingency-dsl-py では読めますが、描けないと書かれた `ScheduleParseError` になります。注釈 (`@reinforcer(...)`) は拒否されます。`RR n` は平均比率 n として読みます。比率の値が整数でないもの (schedule-writer が書く確率の形 `RR 0.2` など) はエラーとして拒否されます。
+| 工程 | パッケージ |
+|---|---|
+| 式をブロックで組み立てる | [schedule-writer →](https://github.com/OperantKit/schedule-writer) |
+| 決めたスケジュールを、被験体を相手に走らせる | [operantkit-cli →](https://github.com/OperantKit/operantkit-cli) |
 
-## AI のコーディングエージェント向け
+## 知っておくこと
 
-AI のコーディングエージェント向けの案内は [AGENTS.md](AGENTS.md) にあります。
+- 用意された強化子が、すぐ受け取られたものとして印を置きます。実際のセッションでは反応を待つぶん、これより遅くなります。
+- `Chain`・`Mult`・`Tand` の段は、どれも 0 秒から始まります。成分が現れる順番は表しません。
+- DRL・DRO・制限時間・累進比率・離散試行のスケジュールは、描けないことを知らせるエラーで止まります。
 
-## 開発
+[AI のコーディングエージェント向けの案内](AGENTS.md)
 
-```bash
-git clone https://github.com/OperantKit/schedule-visualizer && cd schedule-visualizer
-python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/pytest
-```
+開発するときは、clone した中で `pip install -e ".[dev]"` と `pytest` を実行します。
 
-両方の README の `python` ブロックはすべて `tests/test_readme_examples.py` が実行します。
-
-## 参考文献
-
-Fleshler, M., & Hoffman, H. S. (1962). A progression for generating variable-interval schedules. *Journal of the Experimental Analysis of Behavior, 5*(4), 529–530. https://doi.org/10.1901/jeab.1962.5-529
-
-## ライセンス
-
-MIT です。[LICENSE](LICENSE) を参照してください。
+MIT ライセンスです。[LICENSE](LICENSE) を参照してください。
