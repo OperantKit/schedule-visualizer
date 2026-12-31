@@ -362,6 +362,7 @@ def _step_node(
     seeds: _Seeds,
 ) -> None:
     if isinstance(node, _Atomic):
+        timeline.add_component(component)
         seed = seeds.take() if node.family in _STOCHASTIC_FAMILIES else None
         _step_atomic(node, timeline, component, seed)
         return

@@ -66,11 +66,19 @@ class ScheduleTimeline:
     time_step_s: float = 0.1
     schedule_str: str = ""
     _events: list[TimelineEvent] = field(default_factory=list)
+    _components: list[str] = field(default_factory=list)
 
     def add_event(self, event: TimelineEvent) -> None:
         """Append a single event. Order is preserved by ``events()``."""
 
         self._events.append(event)
+        self.add_component(event.component or "")
+
+    def add_component(self, component: str) -> None:
+        """Give ``component`` a lane, also when no event falls in the window."""
+
+        if component not in self._components:
+            self._components.append(component)
 
     def events(self) -> list[TimelineEvent]:
         """Return events sorted by ``(timestamp, event_type)``.
@@ -82,15 +90,10 @@ class ScheduleTimeline:
         return sorted(self._events)
 
     def components(self) -> list[str]:
-        """Return the distinct component labels present in the timeline.
+        """Return the distinct component labels of the timeline.
 
         For atomic schedules the result is ``[""]`` (no component grouping).
         For compound schedules each lane shows up once, in first-seen order.
         """
 
-        seen: list[str] = []
-        for ev in self._events:
-            key = ev.component or ""
-            if key not in seen:
-                seen.append(key)
-        return seen
+        return list(self._components)

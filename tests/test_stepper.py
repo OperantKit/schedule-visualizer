@@ -16,7 +16,6 @@ from schedule_visualizer.timeline import (
     EVENT_RF_AVAILABLE,
 )
 
-
 # ---------------------------------------------------------------------------
 # Time-domain schedules
 # ---------------------------------------------------------------------------
@@ -345,3 +344,13 @@ def test_readable_but_not_drawable_raises(schedule: str) -> None:
 def test_annotation_is_rejected() -> None:
     with pytest.raises(ScheduleParseError):
         step_schedule('FR 5 @reinforcer("food")', duration_s=10.0)
+
+
+def test_a_component_without_a_mark_keeps_its_lane() -> None:
+    tl = step_schedule("Conc(FI 600-s, FI 30-s)", duration_s=300.0)
+    assert tl.components() == ["comp1: FI 600s", "comp2: FI 30s"]
+    assert {ev.component for ev in tl.events()} == {"comp2: FI 30s"}
+
+
+def test_a_single_schedule_without_a_mark_has_one_unnamed_lane() -> None:
+    assert step_schedule("FI 600-s", duration_s=300.0).components() == [""]

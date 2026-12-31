@@ -12,6 +12,7 @@ labels rather than markers, so they do not pretend to occupy real time.
 
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -41,7 +42,17 @@ _EVENT_STYLE: dict[str, tuple[str, str]] = {
     EVENT_NO_RF: ("s", "tab:red"),
 }
 
+# Characters per line of the title and of a lane name. A figure is 10 inches
+# wide, and a nested component carries the names of the ones that hold it.
+_TITLE_WIDTH = 70
+_LANE_NAME_WIDTH = 50
+
 _DEFAULT_STYLE: tuple[str, str] = (".", "tab:orange")
+
+
+def _lane_name(name: str) -> str:
+    """Break a long lane name into lines."""
+    return textwrap.fill(name, _LANE_NAME_WIDTH, break_long_words=False)
 
 
 def render_timeline(
@@ -65,7 +76,7 @@ def render_timeline(
     fig, ax = plt.subplots(figsize=(10.0, fig_height))
 
     # Draw a horizontal guide line for each lane.
-    for lane_idx, comp in enumerate(components):
+    for lane_idx in range(n_lanes):
         ax.hlines(
             y=lane_idx,
             xmin=0.0,
@@ -73,16 +84,6 @@ def render_timeline(
             colors="lightgray",
             linewidth=1.0,
             zorder=1,
-        )
-        # Lane label on the left.
-        label = comp if comp else (timeline.schedule_str or "schedule")
-        ax.text(
-            -0.01 * max(timeline.duration_s, 1.0),
-            lane_idx,
-            label,
-            ha="right",
-            va="center",
-            fontsize=8,
         )
 
     lane_for: dict[str, int] = {comp: idx for idx, comp in enumerate(components)}
@@ -117,10 +118,17 @@ def render_timeline(
 
     ax.set_xlim(-0.05 * max(timeline.duration_s, 1.0), timeline.duration_s * 1.05)
     ax.set_ylim(-0.6, max(0.6, n_lanes - 0.4))
-    ax.set_yticks([])
+    # Lane names are tick labels, so the layout keeps them outside the frame.
+    ax.set_yticks(
+        range(n_lanes),
+        [_lane_name(comp or timeline.schedule_str or "schedule") for comp in components],
+        fontsize=8,
+    )
+    ax.tick_params(axis="y", length=0)
     ax.set_xlabel("Time (s)")
     title = timeline.schedule_str or "schedule"
-    ax.set_title(f"Dry-run schedule timeline: {title}  (duration {timeline.duration_s:g}s)")
+    heading = f"Dry-run schedule timeline: {title}  (duration {timeline.duration_s:g}s)"
+    ax.set_title(textwrap.fill(heading, _TITLE_WIDTH), fontsize=11)
     ax.grid(axis="x", linestyle=":", alpha=0.4)
 
     if drawn_types:
