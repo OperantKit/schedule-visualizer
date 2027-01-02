@@ -6,7 +6,7 @@ Subcommands
     Parse a schedule string, run the dry-run stepper for the requested
     duration, and write a PNG. Example::
 
-        schedule-visualizer visualize "FI 30s" --duration 90 --output /tmp/fi.png
+        operantkit-timeline visualize "FI 30s" --duration 90 --output /tmp/fi.png
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from schedule_visualizer.stepper import ScheduleParseError, step_schedule
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="schedule-visualizer",
+        prog="operantkit-timeline",
         description=(
             "Dry-run timeline visualizer for reinforcement-schedule DSL "
             "programs. Shows when reinforcement would become available "

@@ -1,4 +1,4 @@
-"""End-to-end tests for the schedule-visualizer CLI."""
+"""End-to-end tests for the operantkit-timeline CLI."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def test_cli_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--help"])
     assert exc.value.code == 0
     out = capsys.readouterr().out
-    assert "schedule-visualizer" in out
+    assert "operantkit-timeline" in out
     assert "visualize" in out
 
 

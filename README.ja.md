@@ -7,7 +7,7 @@
 <p align="center"><img src="docs/assets/fi-vi-seed3.png" width="820" alt="300 秒の時間軸。FI 30-s の段は印が 30 秒ごとに等間隔で並び、VI 30-s の段は印が固まったり空いたりしている"></p>
 
 ```bash
-schedule-visualizer visualize "Conc(FI 30-s, VI 30-s)" --duration 300 --seed 3 --output fi-vi.png
+operantkit-timeline visualize "Conc(FI 30-s, VI 30-s)" --duration 300 --seed 3 --output fi-vi.png
 ```
 
 平均はどちらも 30 秒。下の FI は 30 秒ごとに刻み、上の VI は 1 秒あまりしか空かないことも、1 分待たせることもあります。

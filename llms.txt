@@ -21,7 +21,7 @@ print([e.timestamp for e in timeline.events()])  # [30.0, 60.0, 90.0]
 render_timeline(timeline, "fi.png")
 ```
 
-CLI: `schedule-visualizer visualize "Conc(VI 30s, VI 60s)" --duration 120 --output conc.png --seed 7`.
+CLI: `operantkit-timeline visualize "Conc(VI 30s, VI 60s)" --duration 120 --output conc.png --seed 7`.
 
 ## Docs
 

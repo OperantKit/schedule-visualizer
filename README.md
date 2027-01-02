@@ -7,7 +7,7 @@
 <p align="center"><img src="docs/assets/fi-vi-seed3.png" width="820" alt="A 300-second time axis. The FI 30-s lane has evenly spaced marks every 30 s, and the marks in the VI 30-s lane bunch up and spread out"></p>
 
 ```bash
-schedule-visualizer visualize "Conc(FI 30-s, VI 30-s)" --duration 300 --seed 3 --output fi-vi.png
+operantkit-timeline visualize "Conc(FI 30-s, VI 30-s)" --duration 300 --seed 3 --output fi-vi.png
 ```
 
 Both average 30 seconds. FI, below, ticks every 30 seconds. VI, above, sometimes waits just over one second and sometimes a full minute.

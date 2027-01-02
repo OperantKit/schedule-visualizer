@@ -48,7 +48,7 @@ dev = [
 ]
 
 [project.scripts]
-schedule-visualizer = "schedule_visualizer.cli:main"
+operantkit-timeline = "schedule_visualizer.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/OperantKit"
